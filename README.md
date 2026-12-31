@@ -1,34 +1,12 @@
-# Team Project: Smart-Meter Application Upgrade
+# Smart-Meter Streaming MLOps Platform
 
-**Course:** MGL7320 - Software Engineering for Artificial Intelligence Systems
-**Instructor:** Laurent Yves Magnin ([magnin.laurent_yves@uqam.ca](mailto:magnin.laurent_yves@uqam.ca))
-
-**GitHub Organization:** [![uqam-lomagnin](https://img.shields.io/badge/GitHub-Org-blue)](https://github.com/uqam-lomagnin)
-**Team Name:** [![r00tAI](https://img.shields.io/badge/GitHub-Org-blue)](https://github.com/orgs/uqam-lomagnin/teams/r00tai)
-**Project GitHub:** [![smartmeter-r00tai](https://img.shields.io/badge/GitHub-Org-blue)](https://github.com/uqam-lomagnin/smartmeter-r00tai)
-
----
-
-## Team Members
-
-| Name and Surname | Student Email | GitHub Username | Study Program |
-| :--- | :--- | :--- | :--- |
-| Francois Gonothi Toure | toure.francois_gonothi@courrier.uqam.ca | @gtfrans2re | M.Sc. in Computer Science (Artificial Intelligence) |
-| Ben Bachir Aboubakar Nabil | aboubakar_nabil.ben_bachir@courrier.uqam.ca | @BenBachirAboubakarNabil | M.Sc. in Software Engineering |
-| Martial Zachee Kaljob Kollo | kaljob_kollo.martial_zachee@courrier.uqam.ca | @kaljob | M.Sc. in Computer Science (AI and Data Management) |
-| Sokhna Mariame Ndour | ndour.sokhna_mariame@courrier.uqam.ca | @zeyda97 | M.Sc. in Computer Science (Artificial Intelligence) |
-
----
-
-## Overview
-
-An end-to-end streaming data platform that simulates a fleet of smart electricity
+An end-to-end streaming data and MLOps platform that simulates a fleet of smart electricity
 meters, ingests their readings in real time, stores them in a data lake, trains a
-voltage-prediction model and serves predictions — with monitoring and orchestration.
+voltage-prediction model, and serves predictions — with full monitoring and orchestration.
 
 The whole stack runs locally with a single `docker compose up`.
 
-```
+```text
 Locust ──► Kafka ──► Spark (stream) ──► HDFS data lake ──► Spark (train) ──► MLflow + HDFS model
                         │                                                         │
                         └── max-voltage ──► Kafka                   Spark (serve) ─┘──► Kafka predictions
@@ -39,12 +17,12 @@ Airflow orchestrates the Spark jobs · Prometheus + Grafana monitor everything
 
 ---
 
-## The canonical data contract
+## The Canonical Data Contract
 
 The single most important thing to know when working on this project: **one topic,
 one message schema**, agreed on by the Locust producer and every Spark consumer.
 
-| | Value |
+| Key | Value |
 | :--- | :--- |
 | Raw ingest topic | `sensor-data` (created by `src/scripts/kafka-init-topic.sh`) |
 | Message payload | `{"meter_id": <int>, "voltage": <float>, "timestamp": <float epoch seconds>}` (JSON, UTF-8) |
@@ -57,9 +35,9 @@ data flows** — this was the main reason the original project was hard to repro
 
 ---
 
-## Repository layout
+## Repository Layout
 
-```
+```text
 .
 ├── docker-compose.yml              # The whole stack (14 services)
 ├── src/
@@ -77,7 +55,7 @@ data flows** — this was the main reason the original project was hard to repro
 └── images/                         # Architecture & screenshots
 ```
 
-### The five Spark jobs
+### The Five Spark Jobs
 
 | Job | Type | Reads | Writes |
 | :--- | :--- | :--- | :--- |
@@ -92,21 +70,17 @@ data flows** — this was the main reason the original project was hard to repro
 ## Prerequisites
 
 - **Docker** ≥ 24 and **Docker Compose v2** (`docker compose version`).
-- **RAM:** ~10–12 GB free for the full stack (Kafka + Spark + HDFS + Airflow + MLflow
-  + Prometheus/Grafana). On an 8 GB machine, start the heavy services in stages (see
-  Troubleshooting).
+- **RAM:** ~10–12 GB free for the full stack (Kafka + Spark + HDFS + Airflow + MLflow + Prometheus/Grafana). On an 8 GB machine, start the heavy services in stages (see Troubleshooting).
 - **Disk:** ~15 GB (images + the Airflow image builds its own Spark install).
-- **Free ports:** 2181, 3000, 5001, 7077, 8000, 8080, 8089, 9000, 9090, 9091, 9092,
-  9095, 9870, 29092.
-- Internet access on first run: the Airflow image downloads Spark, and the Spark jobs
-  fetch the Kafka/Postgres jars from Maven the first time they are submitted.
+- **Free ports:** `2181`, `3000`, `5001`, `7077`, `8000`, `8080`, `8089`, `9000`, `9090`, `9091`, `9092`, `9095`, `9870`, `29092`.
+- **Internet access on first run:** the Airflow image downloads Spark, and the Spark jobs fetch the Kafka/Postgres jars from Maven the first time they are submitted.
 
 ---
 
-## Quick start
+## Quick Start
 
 ```bash
-git clone https://github.com/gtfrans2re/smartmeter.git
+git clone [https://github.com/gtfrans2re/smartmeter.git](https://github.com/gtfrans2re/smartmeter.git)
 cd smartmeter
 
 # Build the custom images (Airflow-with-Spark, Locust) and start everything.
@@ -117,7 +91,7 @@ docker compose ps
 ```
 
 The Airflow scheduler automatically runs `airflow db migrate`, creates the
-`spark_default` connection and an **admin / admin** web user on first start.
+`spark_default` connection, and initializes an **admin / admin** web user on first start.
 
 ### Service URLs
 
@@ -133,7 +107,7 @@ The Airflow scheduler automatically runs `airflow db migrate`, creates the
 
 ---
 
-## Running the pipeline
+## Running the Pipeline
 
 Once all containers are up:
 
@@ -160,7 +134,7 @@ docker compose exec namenode hdfs dfs -ls /user/hive/warehouse/ddd
 (published to `processed-voltage`, exposed to Prometheus).
 
 **5. Train.** Once some data has landed, trigger **`sensor_app_job4`**. It trains the
-model, logs it to MLflow (see http://localhost:5001) and saves it to HDFS under
+model, logs it to MLflow (see http://localhost:5001), and saves it to HDFS under
 `/user/models/model_lr`.
 
 **6. Serve.** Trigger **`sensor_app_job5`** to load the model and predict on the
@@ -171,7 +145,7 @@ docker compose exec kafka kafka-console-consumer \
   --bootstrap-server kafka:9092 --topic predictions-topic --max-messages 5
 ```
 
-> `job1`, `job2` and `job5` are **long-running streams** — in Airflow they stay in the
+> `job1`, `job2`, and `job5` are **long-running streams** — in Airflow they stay in the
 > *running* state by design. `job3` and `job4` are batch and finish on their own.
 
 ---
@@ -179,7 +153,7 @@ docker compose exec kafka kafka-console-consumer \
 ## Monitoring
 
 - **Prometheus** (http://localhost:9090) scrapes Locust (`:8000`), the Spark master/worker,
-  and the app1/app5 driver metrics (exposed on the Airflow scheduler container at
+  and the `app1`/`app5` driver metrics (exposed on the Airflow scheduler container at
   `:8001`/`:8005`).
 - **Grafana** (http://localhost:3000, admin/admin): add Prometheus (`http://prometheus:9090`)
   as a data source, then build panels on the `locust_*` and `spark_app*` metrics.
@@ -202,7 +176,7 @@ docker compose exec kafka kafka-console-consumer \
 
 ---
 
-## Notes for maintainers
+## Notes for Maintainers
 
 This upgrade made the project reproducible end to end. The key changes vs. the
 original:
@@ -221,9 +195,18 @@ original:
   own DAG.
 
 The Spark data logic (parsing, windowed aggregation, training, prediction) was verified
-in local mode. The full containerised stack should be validated on your machine with
+in local mode. The full containerized stack should be validated on your machine with
 the steps above.
-```
-The original note about Prometheus/Grafana not being fully wired still partly applies:
-the metric endpoints are configured, but Grafana dashboards are set up manually.
-```
+
+> **Monitoring note:** The metric endpoints are configured for Prometheus, while Grafana dashboards are set up manually.
+
+---
+
+## Contributors & Acknowledgments
+
+Originally initiated as a collaborative graduate project in *Software Engineering for Artificial Intelligence Systems* (MGL7320, UQAM, supervised by Laurent Yves Magnin) by team `r00tAI`, and subsequently refactored into this reproducible containerized release.
+
+- **Francois Gonothi Toure** ([@gtfrans2re](https://github.com/gtfrans2re)) — Core development and end-to-end Docker Compose / MLOps reproducibility refactor
+- **Ben Bachir Aboubakar Nabil** ([@BenBachirAboubakarNabil](https://github.com/BenBachirAboubakarNabil)) — Initial collaborative project contributor
+- **Martial Zachee Kaljob Kollo** ([@kaljob](https://github.com/kaljob)) — Initial collaborative project contributor
+- **Sokhna Mariame Ndour** ([@zeyda97](https://github.com/zeyda97)) — Initial collaborative project contributor
